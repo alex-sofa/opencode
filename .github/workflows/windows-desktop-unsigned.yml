@@ -34,19 +34,15 @@ jobs:
       - name: Fetch the published Windows CLI
         run: |
           work="$RUNNER_TEMP/cli-fetch"
-          dist="$RUNNER_TEMP/cli-dist"
+          # `bun run build` bundles the CLI from packages/cli/dist and requires it for the prod channel.
+          dist="$GITHUB_WORKSPACE/packages/cli/dist"
           mkdir -p "$work" "$dist"
           bun install --no-save --cwd "$work" "@opencode/cli-windows-x64-baseline@${CLI_VERSION}" --os=win32 --cpu=x64
           cp -r "$work/node_modules/@opencode/cli-windows-x64-baseline" "$dist/cli-windows-x64-baseline"
           test -f "$dist/cli-windows-x64-baseline/bin/opencode.exe"
           version=$(node -e "console.log(require(process.argv[1]).version)" "$dist/cli-windows-x64-baseline/package.json")
           echo "Bundling CLI $version"
-          echo "OPENCODE_CLI_DIST=$dist" >> "$GITHUB_ENV"
           echo "OPENCODE_VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Prepare
-        working-directory: packages/desktop
-        run: bun ./scripts/prepare.ts
 
       - name: Unit tests (service)
         working-directory: packages/desktop
