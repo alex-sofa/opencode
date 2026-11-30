@@ -97,11 +97,18 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
 
   const ready = yield* adopt(setup, service, false)
 
-  // Only packaged and isolated builds run a staged copy; any other binary sits in the source tree, and so does the
-  // bundled one, whose folder the cleanup must not touch.
+  // Only a staged copy has stages to clean (`cli.bundled` is set only then); a binary run in place, such as the
+  // Windows installation's, or one in the source tree, sits in a folder the cleanup must not touch.
   // Keep both the bundled stage and the running server's stage so its executable stays on disk. This runs only
   // once `Service.ensure` settled which server runs, never for a probed one it may still replace.
-  if (mode === "initial" && (app.isPackaged || setup.isolated) && !bundled && setup.cli.binary && ready.runningVersion)
+  if (
+    mode === "initial" &&
+    (app.isPackaged || setup.isolated) &&
+    !bundled &&
+    setup.cli.bundled &&
+    setup.cli.binary &&
+    ready.runningVersion
+  )
     runFork(
       cleanStages(setup.cli.binary, { keep: keptStages(setup.cli.version, ready.runningVersion) }).pipe(
         Effect.catch((error) => Effect.logError("failed to clean staged v2 CLIs", { error })),

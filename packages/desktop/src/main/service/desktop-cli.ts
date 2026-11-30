@@ -92,7 +92,10 @@ const resolveBundledCli = Effect.fn("DesktopCli.resolveBundled")(function* (isol
 
   yield* Effect.logInfo("v2 CLI executable resolved", { bundled, packaged: app.isPackaged })
   const version = yield* bundledVersion(bundled)
-  const binary = app.isPackaged || isolated ? yield* installCli(bundled, version) : bundled
+  // Windows runs the installed executable where it is. Some profiles refuse to run, or hang for minutes on, a
+  // copy under userData; the shipped executable in the installation starts at once. Other platforms stage a copy.
+  const inPlace = app.isPackaged && process.platform === "win32"
+  const binary = (app.isPackaged || isolated) && !inPlace ? yield* installCli(bundled, version) : bundled
 
   return { version, binary, command: [binary], bundled: binary === bundled ? undefined : bundled }
 })
