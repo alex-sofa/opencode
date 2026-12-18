@@ -1,0 +1,57 @@
+name: rune-windows-test
+
+# Test-only. Builds the unsigned Windows desktop folder (thin exe + dll, with the published dev CLI bundled
+# beside it) on a standard GitHub-hosted runner so a branch can be tried on a restricted PC.
+# Never part of a pull request.
+
+on:
+  push:
+    branches: [rune-win-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  OPENCODE_RUNE_VERSION: 0.0.0-branch-${{ github.run_number }}
+  OPENCODE_RUNE_BUILD_CHANNEL: dev
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          sparse-checkout: |
+            /.gitignore
+            /packages/desktop/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Stamp crate version
+        working-directory: packages/desktop
+        shell: bash
+        run: apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+
+      - name: Build the unsigned Windows install folder
+        working-directory: packages/desktop
+        shell: pwsh
+        run: apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/out" -Profile release-thin -StageOnly
+
+      - name: Show the staged folder
+        shell: pwsh
+        run: Get-ChildItem "$env:RUNNER_TEMP/out/stage" | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opencode-rune-windows-x64-${{ github.run_number }}
+          path: ${{ runner.temp }}/out/stage
+          if-no-files-found: error
+          retention-days: 7
